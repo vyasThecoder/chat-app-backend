@@ -7,18 +7,30 @@ const server = createServer(app);
 
 const io = new Server(server, {
   cors: {
-    origin: "*",
+    origin: ["http://127.0.0.1:5500", process.env.CLIENT_URL].filter(Boolean),
     methods: ["GET", "POST"],
+    credentials: true,
   },
 });
 
 io.on("connection", (socket) => {
   console.log("User Connected:", socket.id);
 
-  socket.on("sendToBackend", (data) => {
-    console.log("Message Received:", data);
-    saveChatToDB(data);
-    io.emit("sendToFrontend", data);
+  socket.on("sendToBackend", async (data) => {
+    try {
+      console.log("Message Received:", data);
+
+      await saveChatToDB(data);
+
+      io.emit("sendToFrontend", data);
+    } catch (error) {
+      console.error("Message save error:", error);
+
+      socket.emit("messageError", {
+        success: false,
+        message: "Message could not be saved",
+      });
+    }
   });
 
   socket.on("disconnect", () => {
